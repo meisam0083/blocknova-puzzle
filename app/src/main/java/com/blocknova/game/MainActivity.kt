@@ -15,7 +15,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -95,6 +94,7 @@ private fun BlockNovaScreen(
     var boardHeightPx by remember { mutableFloatStateOf(0f) }
     val pieceOrigins = remember { mutableStateListOf(Offset.Zero, Offset.Zero, Offset.Zero) }
     val density = androidx.compose.ui.platform.LocalDensity.current
+    fun persist() = save(engine.best, engine.coins, sound, vibration, dark)
     fun dropPiece(index: Int, fingerInRoot: Offset) {
         if (boardWidthPx <= 0f || boardHeightPx <= 0f) return
         val localX = fingerInRoot.x - boardOrigin.x
@@ -117,7 +117,6 @@ private fun BlockNovaScreen(
     val panel = if (dark) PanelDark else Color.White
     val fg = if (dark) Color.White else Color(0xFF172033)
     val muted = if (dark) Color(0xFF9AA7C0) else Color(0xFF65718A)
-    fun persist() = save(engine.best, engine.coins, sound, vibration, dark)
     fun restart() {
         engine.start(engine.best, engine.coins); selected = -1; gameOver = false
         refresh++; persist()
