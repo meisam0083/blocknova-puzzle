@@ -60,7 +60,14 @@ class MainActivity : ComponentActivity() {
         if (vibration) {
             val v = if (android.os.Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator
                 else getSystemService(VIBRATOR_SERVICE) as Vibrator
-            if (v.hasVibrator()) v.vibrate(VibrationEffect.createOneShot(24, VibrationEffect.DEFAULT_AMPLITUDE))
+            if (v.hasVibrator()) {
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    v.vibrate(VibrationEffect.createOneShot(24, VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    v.vibrate(24)
+                }
+            }
         }
     }
 }
