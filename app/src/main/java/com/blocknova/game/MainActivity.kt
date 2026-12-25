@@ -13,6 +13,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
@@ -84,6 +90,29 @@ private fun BlockNovaScreen(
     var dark by remember { mutableStateOf(initialDark) }
     var settings by remember { mutableStateOf(false) }
     var gameOver by remember { mutableStateOf(false) }
+    var boardOrigin by remember { mutableStateOf(Offset.Zero) }
+    var boardWidthPx by remember { mutableFloatStateOf(0f) }
+    var boardHeightPx by remember { mutableFloatStateOf(0f) }
+    val pieceOrigins = remember { mutableStateListOf(Offset.Zero, Offset.Zero, Offset.Zero) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    fun dropPiece(index: Int, fingerInRoot: Offset) {
+        if (boardWidthPx <= 0f || boardHeightPx <= 0f) return
+        val localX = fingerInRoot.x - boardOrigin.x
+        val localY = fingerInRoot.y - boardOrigin.y
+        val pad = with(density) { 7.dp.toPx() }
+        val gap = with(density) { 4.dp.toPx() }
+        val cell = (boardWidthPx - 2f * pad - 7f * gap) / GameEngine.SIZE
+        val col = ((localX - pad) / (cell + gap)).toInt()
+        val row = ((localY - pad) / (cell + gap)).toInt()
+        if (row in 0 until GameEngine.SIZE && col in 0 until GameEngine.SIZE &&
+            engine.place(index, row, col)) {
+            selected = -1
+            feedback(sound, vibration)
+            persist()
+            refresh++
+            gameOver = engine.gameOver
+        }
+    }
     val bg = if (dark) Night else Color(0xFFF0F3FA)
     val panel = if (dark) PanelDark else Color.White
     val fg = if (dark) Color.White else Color(0xFF172033)
@@ -122,7 +151,11 @@ private fun BlockNovaScreen(
                 }
                 Spacer(Modifier.height(14.dp))
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Column(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(panel).padding(7.dp)) {
+                    Column(Modifier.fillMaxWidth().aspectRatio(1f).onGloballyPositioned {
+                        boardOrigin = it.positionInRoot()
+                        boardWidthPx = it.size.width.toFloat()
+                        boardHeightPx = it.size.height.toFloat()
+                    }.clip(RoundedCornerShape(18.dp)).background(panel).padding(7.dp)) {
                         repeat(GameEngine.SIZE) { r ->
                             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 repeat(GameEngine.SIZE) { c ->
@@ -151,9 +184,22 @@ private fun BlockNovaScreen(
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().height(88.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     engine.pieces.forEachIndexed { index, piece ->
-                        Card(Modifier.weight(1f).fillMaxHeight().clickable(enabled = piece != null) {
-                            selected = if (selected == index) -1 else index
-                        }.border(if (selected == index) 1.5.dp else 1.dp, if (selected == index) Cyan else muted.copy(alpha = .18f), RoundedCornerShape(15.dp)),
+                        Card(Modifier.weight(1f).fillMaxHeight()
+                            .onGloballyPositioned { pieceOrigins[index] = it.positionInRoot() }
+                            .pointerInput(index, refresh, piece) {
+                                var dragStart = Offset.Zero
+                                var dragTotal = Offset.Zero
+                                detectDragGestures(
+                                    onDragStart = { dragStart = it; dragTotal = Offset.Zero },
+                                    onDrag = { change, amount -> dragTotal += amount; change.consume() },
+                                    onDragEnd = {
+                                        if (piece != null) dropPiece(index, pieceOrigins[index] + dragStart + dragTotal)
+                                    }
+                                )
+                            }
+                            .clickable(enabled = piece != null) {
+                                selected = if (selected == index) -1 else index
+                            }.border(if (selected == index) 1.5.dp else 1.dp, if (selected == index) Cyan else muted.copy(alpha = .18f), RoundedCornerShape(15.dp)),
                             colors = CardDefaults.cardColors(containerColor = if (selected == index) Cyan.copy(alpha = .12f) else panel),
                             shape = RoundedCornerShape(15.dp)) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
